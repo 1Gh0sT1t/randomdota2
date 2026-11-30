@@ -144,6 +144,11 @@ const shareMenu = document.querySelector('#share-menu');
 const shareStatus = document.querySelector('#share-status');
 const copyField = document.querySelector('#share-copy-field');
 const reactionButton = document.querySelector('#result-reaction');
+const reactionCount = document.querySelector('#reaction-count');
+const reactionStatus = document.querySelector('#reaction-status');
+const isLocalPreview = ['localhost', '127.0.0.1'].includes(location.hostname);
+const reactionApi = document.querySelector('meta[name="reaction-api"]').content.trim() ||
+  (isLocalPreview ? 'http://127.0.0.1:4174' : '');
 const canonicalUrl = document.querySelector('link[rel="canonical"]').href;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const heroesById = new Map(heroes.map(hero => [hero.id, hero]));
@@ -157,6 +162,9 @@ const startingHeroes = ['phantom_assassin', 'juggernaut', 'lina', 'axe', 'puck',
 const reelRadius = 5;
 const restingCardCount = reelRadius * 2 + 1;
 const likedHeroes = new Set();
+const pendingVotes = new Set();
+const voteIds = new Map();
+const countFormat = new Intl.NumberFormat('ru-RU');
 const deferredPortraits = new Set();
 
 try {
@@ -172,6 +180,7 @@ let busy = false;
 let currentHero = null;
 let resultUrl = '';
 let nextRoll = null;
+let reactionReadVersion = 0;
 
 document.querySelector('#hero-count').textContent = `Героев в пуле · ${heroes.length}`;
 
@@ -347,6 +356,74 @@ async function animateRoll({ cards }) {
   await animateCardSpacing(resultCard, restingSlots, resultSize, 240).finished;
 }
 
+function reportGoal(goal, parameters) {
+  window.ym?.(114779888, 'reachGoal', goal, parameters);
+}
+
+function voteIdFor(heroId) {
+  if (voteIds.has(heroId)) return voteIds.get(heroId);
+  const key = `randomdota2-vote-${heroId}`;
+  let id;
+  try {
+    id = localStorage.getItem(key);
+  } catch {
+    // A browser that blocks storage can still react during this visit.
+  }
+  if (!/^[a-f0-9]{32}$/.test(id || '')) {
+    id = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+    try {
+      localStorage.setItem(key, id);
+    } catch {
+      // Use the in-memory key for the current visit.
+    }
+  }
+  voteIds.set(heroId, id);
+  return id;
+}
+
+function showReactionCount(count) {
+  reactionCount.hidden = count === null;
+  reactionCount.textContent = count === null ? '' : countFormat.format(count);
+}
+
+function updateReactionButton(heroId) {
+  reactionButton.setAttribute('aria-pressed', String(likedHeroes.has(heroId)));
+  if (pendingVotes.has(heroId)) reactionButton.setAttribute('aria-busy', 'true');
+  else reactionButton.removeAttribute('aria-busy');
+}
+
+function saveLocalReaction(heroId, liked) {
+  if (liked) likedHeroes.add(heroId);
+  else likedHeroes.delete(heroId);
+  try {
+    localStorage.setItem('liked-roll-heroes', JSON.stringify([...likedHeroes]));
+  } catch {
+    // Keep the reaction in memory when the browser blocks storage.
+  }
+}
+
+async function requestReactionCount(heroId, options) {
+  const response = await fetch(new URL(`/api/reactions/${heroId}`, reactionApi), {
+    ...options,
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw new Error('Reaction service unavailable');
+  const { count } = await response.json();
+  if (!Number.isSafeInteger(count) || count < 0) throw new Error('Invalid reaction count');
+  return count;
+}
+
+async function refreshReactionCount(heroId = currentHero?.id) {
+  if (!reactionApi || !heroId || pendingVotes.has(heroId) || document.hidden) return;
+  const version = ++reactionReadVersion;
+  try {
+    const count = await requestReactionCount(heroId);
+    if (currentHero?.id === heroId && version === reactionReadVersion) showReactionCount(count);
+  } catch {
+    // Keep the latest confirmed number until the next successful read.
+  }
+}
+
 function showResult(hero, shared = false) {
   currentHero = hero;
   rollLabel.textContent = 'Крутить снова';
@@ -364,7 +441,11 @@ function showResult(hero, shared = false) {
     link.href = destination.href;
   }
 
-  reactionButton.setAttribute('aria-pressed', String(likedHeroes.has(hero.id)));
+  reactionReadVersion++;
+  updateReactionButton(hero.id);
+  showReactionCount(null);
+  reactionStatus.textContent = '';
+  refreshReactionCount(hero.id);
   shareStatus.textContent = '';
   copyField.hidden = true;
   resultTools.hidden = false;
@@ -426,28 +507,59 @@ rollButton.addEventListener('click', () => {
     history.replaceState(history.state, '', pageUrl);
   }
   rollHero();
-  if (isReroll) window.ym?.(114779888, 'reachGoal', 'reroll_click');
+  if (isReroll) reportGoal('reroll_click');
 });
 
-reactionButton.addEventListener('click', () => {
+reactionButton.addEventListener('click', async () => {
   if (!currentHero || busy) return;
   const id = currentHero.id;
+  if (pendingVotes.has(id)) return;
   const liked = !likedHeroes.has(id);
-  if (liked) likedHeroes.add(id);
-  else likedHeroes.delete(id);
-  reactionButton.setAttribute('aria-pressed', String(liked));
-  try {
-    localStorage.setItem('liked-roll-heroes', JSON.stringify([...likedHeroes]));
-  } catch {
-    // Keep the reaction in memory when the browser blocks storage.
+  if (liked) reportGoal('lucky_roll', { hero: id });
+  if (!reactionApi) {
+    saveLocalReaction(id, liked);
+    updateReactionButton(id);
+    return;
   }
+
+  reactionReadVersion++;
+  pendingVotes.add(id);
+  reactionStatus.textContent = '';
+  updateReactionButton(id);
+  try {
+    const count = await requestReactionCount(id, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voteId: voteIdFor(id), liked }),
+    });
+    saveLocalReaction(id, liked);
+    if (currentHero?.id === id) showReactionCount(count);
+  } catch {
+    if (currentHero?.id === id) reactionStatus.textContent = 'Не удалось обновить счётчик. Попробуй ещё раз.';
+  } finally {
+    pendingVotes.delete(id);
+    if (currentHero?.id === id) updateReactionButton(id);
+  }
+});
+
+if (reactionApi) {
+  setInterval(refreshReactionCount, 15_000);
+  document.addEventListener('visibilitychange', () => refreshReactionCount());
+}
+
+shareMenu.addEventListener('click', (event) => {
+  const link = event.target.closest('a[data-share]');
+  if (!link || !currentHero || busy) return;
+  reportGoal('share_click', { method: link.dataset.share, hero: currentHero.id });
 });
 
 document.querySelector('#copy-result').addEventListener('click', async () => {
   if (!resultUrl || busy) return;
   const url = resultUrl;
+  const heroId = currentHero.id;
   try {
     await navigator.clipboard.writeText(url);
+    reportGoal('share_click', { method: 'copy', hero: heroId });
     if (url !== resultUrl || busy) return;
     copyField.hidden = true;
     shareStatus.textContent = 'Ссылка скопирована';
@@ -458,6 +570,12 @@ document.querySelector('#copy-result').addEventListener('click', async () => {
     copyField.focus();
     copyField.select();
     shareStatus.textContent = 'Скопируйте выделенную ссылку';
+  }
+});
+
+copyField.addEventListener('copy', () => {
+  if (!copyField.hidden && currentHero && !busy) {
+    reportGoal('share_click', { method: 'copy', hero: currentHero.id });
   }
 });
 

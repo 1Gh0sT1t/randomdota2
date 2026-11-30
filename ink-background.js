@@ -167,17 +167,14 @@ void main() {
 }`,
     display: `${HEAD}
 uniform sampler2D uDye;
-uniform vec3 paper;
 uniform vec3 ink;
 uniform vec3 accent;
 void main() {
   vec4 d = texture(uDye, vUv);
   // A soft knee, so thin washes stay pale and dense ink goes solid.
   float a = smoothstep(0.02, 0.85, d.r);
-  float b = smoothstep(0.02, 0.85, d.g);
-  vec3 c = mix(paper, ink, a);
-  c = mix(c, accent, b * 0.92);
-  o = vec4(c, 1.0);
+  float b = smoothstep(0.02, 0.85, d.g) * 0.92;
+  o = vec4(ink * a * (1.0 - b) + accent * b, a * (1.0 - b) + b);
 }`
 };
 function compile(gl, type, source) {
@@ -230,6 +227,15 @@ function toRgb(color, probe) {
         b / 255
     ];
 }
+function textureSize(shortSide, aspect) {
+    const ratio = Math.max(aspect, 1 / aspect);
+    const size = shortSide * Math.min(1, Math.sqrt(2 / ratio));
+    return [
+        Math.max(1, Math.floor(size * Math.max(1, aspect))),
+        Math.max(1, Math.floor(size * Math.max(1, 1 / aspect)))
+    ];
+}
+
 function createFluid(gl) {
     if (!gl.getExtension("EXT_color_buffer_float")) {
         return null;
@@ -323,13 +329,6 @@ function createFluid(gl) {
         textures.length = 0;
         framebuffers.length = 0;
     };
-    const sizeFor = (short)=>aspect >= 1 ? [
-            Math.round(short * aspect),
-            short
-        ] : [
-            short,
-            Math.round(short / aspect)
-        ];
     let unit = 0;
     const run = (name, texel)=>{
         const p = programs[name];
@@ -349,11 +348,6 @@ function createFluid(gl) {
         gl.viewport(0, 0, out ? out.w : w ?? 1, out ? out.h : h ?? 1);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
-    let paper = [
-        1,
-        1,
-        1
-    ];
     let inkColor = [
         0,
         0,
@@ -372,8 +366,8 @@ function createFluid(gl) {
             canvasH = h;
             aspect = w / h;
             free();
-            const [sw, sh] = sizeFor(SIM);
-            const [dw, dh] = sizeFor(DYE);
+            const [sw, sh] = textureSize(SIM, aspect);
+            const [dw, dh] = textureSize(DYE, aspect);
             velocity = double(sw, sh, gl.RG16F, gl.RG);
             pressure = double(sw, sh, gl.R16F, gl.RED);
             divergence = target(sw, sh, gl.R16F, gl.RED);
@@ -386,8 +380,7 @@ function createFluid(gl) {
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, source);
             gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
         },
-        setColors (p, i, a) {
-            paper = p;
+        setColors (i, a) {
             inkColor = i;
             accentColor = a;
         },
@@ -495,7 +488,6 @@ function createFluid(gl) {
                 1 / dye.read.h
             ]);
             bind(p, "uDye", dye.read.tex);
-            gl.uniform3fv(p.uniforms.paper, paper);
             gl.uniform3fv(p.uniforms.ink, inkColor);
             gl.uniform3fv(p.uniforms.accent, accentColor);
             blit(null, canvasW, canvasH);
@@ -513,18 +505,20 @@ function createFluid(gl) {
 }
 
 function drawBackdropMask(canvas, width, height) {
-  const size = DYE / Math.min(width, height);
-  canvas.width = Math.round(width * size);
-  canvas.height = Math.round(height * size);
+  const [maskWidth, maskHeight] = textureSize(DYE, width / height);
+  canvas.width = maskWidth;
+  canvas.height = maskHeight;
   const context = canvas.getContext("2d");
-  context.setTransform(size, 0, 0, size, 0, 0);
+  context.setTransform(maskWidth / width, 0, 0, maskHeight / height, 0, 0);
   context.fillStyle = "black";
   context.fillRect(0, 0, width, height);
 
   const washes = [
-    { x: 0.26, y: 0.47, width: 0.42, height: 0.47, density: 0.65 },
-    { x: 0.72, y: 0.35, width: 0.32, height: 0.43, density: 0.53 },
-    { x: 0.63, y: 0.64, width: 0.42, height: 0.30, density: 0.36 },
+    { x: 0.23, y: 0.05, width: 0.36, height: 0.25, density: 0.40 },
+    { x: 0.26, y: 0.34, width: 0.42, height: 0.40, density: 0.65 },
+    { x: 0.72, y: 0.25, width: 0.32, height: 0.35, density: 0.53 },
+    { x: 0.67, y: 0.63, width: 0.42, height: 0.32, density: 0.42 },
+    { x: 0.31, y: 0.92, width: 0.46, height: 0.28, density: 0.55 },
   ];
 
   for (const wash of washes) {
@@ -543,11 +537,13 @@ function drawBackdropMask(canvas, width, height) {
 
 function mountInkBackground(canvas) {
   const scene = canvas.parentElement;
+  const reelScene = scene.querySelector(".ink-scene");
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   if (motion.matches || canvas.dataset.inkInteractive === "false") return;
 
   const gl = canvas.getContext("webgl2", {
-    alpha: false,
+    alpha: true,
+    premultipliedAlpha: true,
     antialias: false,
     depth: false,
     powerPreference: "low-power",
@@ -559,9 +555,7 @@ function mountInkBackground(canvas) {
   const mask = document.createElement("canvas");
   const events = new AbortController();
   const options = { passive: true, signal: events.signal };
-  const paper = getComputedStyle(document.documentElement).backgroundColor;
   fluid.setColors(
-    toRgb(paper, probe),
     toRgb(canvas.dataset.inkColor || "#51355c", probe),
     toRgb(canvas.dataset.inkAccent || "#cc625d", probe),
   );
@@ -572,6 +566,7 @@ function mountInkBackground(canvas) {
   let touched = 0;
   let previous = null;
   let queuedPointer = null;
+  let bounds;
   let visible = document.visibilityState === "visible";
 
   function canDraw() {
@@ -590,7 +585,7 @@ function mountInkBackground(canvas) {
       return;
     }
     const idle = now - touched;
-    const interval = scene.hasAttribute("data-rolling") || idle >= GATHER_AFTER
+    const interval = reelScene?.hasAttribute("data-rolling") || idle >= GATHER_AFTER
       ? ECONOMY_FRAME_MS : ACTIVE_FRAME_MS;
     if (now + .5 >= nextFrame) {
       const dt = Math.min((now - (lastFrame || now - interval)) / 1000, 1 / 24);
@@ -623,14 +618,16 @@ function mountInkBackground(canvas) {
   }
 
   function resize() {
-    const { width, height } = canvas.getBoundingClientRect();
+    bounds = canvas.getBoundingClientRect();
+    const { width, height } = bounds;
     if (width < 2 || height < 2) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 1, 1080 / width, Math.sqrt(MAX_CANVAS_PIXELS / (width * height)));
-    const pixelWidth = Math.round(width * dpr);
-    const pixelHeight = Math.round(height * dpr);
+    const pixelWidth = Math.max(1, Math.floor(width * dpr));
+    const pixelHeight = Math.max(1, Math.floor(height * dpr));
     if (canvas.dataset.ready && canvas.width === pixelWidth && canvas.height === pixelHeight) return;
 
     stop();
+    clearPointer();
     canvas.width = pixelWidth;
     canvas.height = pixelHeight;
     fluid.resize(canvas.width, canvas.height);
@@ -642,9 +639,8 @@ function mountInkBackground(canvas) {
   }
 
   function point(event) {
-    const rect = canvas.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / rect.width;
-    const y = 1 - (event.clientY - rect.top) / rect.height;
+    const x = (event.clientX - bounds.left) / bounds.width;
+    const y = 1 - (event.clientY - bounds.top) / bounds.height;
     return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null;
   }
 

@@ -11,7 +11,20 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100svh; display: flex; flex-direction: column; }
+body {
+  margin: 0;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  background-image:
+    radial-gradient(ellipse min(660px, 78vw) 280px at 20% 0, #33273f, transparent),
+    radial-gradient(ellipse min(540px, 70vw) 250px at 86% 34px, #2c2635, transparent),
+    radial-gradient(ellipse min(580px, 78vw) 330px at 31% 360px, #291e32, transparent),
+    radial-gradient(ellipse min(510px, 70vw) 290px at 73% 305px, #29202d, transparent),
+    radial-gradient(ellipse min(670px, 82vw) 370px at 28% 100%, #2d2238, transparent),
+    radial-gradient(ellipse min(540px, 74vw) 325px at 79% 100%, #302329, transparent);
+}
 button { font: inherit; cursor: pointer; }
 button:focus-visible { outline: 2px solid #ffe0d9; outline-offset: 4px; }
 button:disabled { cursor: wait; }
@@ -43,21 +56,16 @@ main { flex: 1; width: 100%; }
 .ink-scene {
   position: relative;
   isolation: isolate;
-  background-image: radial-gradient(ellipse at 27% 43%, #291e32, transparent 57%),
-    radial-gradient(ellipse at 72% 35%, #29202d, transparent 53%);
-  background-size: 100% min(100%, 690px);
-  background-repeat: no-repeat;
 }
 .ink-background {
-  position: absolute;
+  position: fixed;
   z-index: -1;
-  inset: 0 0 auto;
+  inset: 0;
   display: block;
   width: 100%;
-  height: min(100%, 690px);
+  height: 100%;
   pointer-events: none;
   opacity: 0;
-  mask-image: linear-gradient(#000 0% 68%, transparent 100%);
   transition: opacity 260ms ease-out;
 }
 .ink-background[data-ready] { opacity: 1; }
@@ -491,6 +499,16 @@ h1 em { color: var(--accent); font-style: normal; }
 .result-reaction svg { fill: #96909f; transition: fill 200ms; }
 .result-reaction[aria-pressed='true'] { border-color: #854e5a; background: #38252e; }
 .result-reaction[aria-pressed='true'] svg { fill: #fb676e; animation: reaction-heart-pop 220ms ease-out; }
+.reaction-count {
+  min-width: 2ch;
+  padding-left: 8px;
+  border-left: 1px solid #716274;
+  color: #f2dbe5;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.reaction-status { flex-basis: 100%; margin: 0; color: #f0acb8; font-size: 13px; }
+.reaction-status:empty { display: none; }
 @keyframes reaction-heart-pop {
   0% { transform: scale(.75); }
   65% { transform: scale(1.2); }
