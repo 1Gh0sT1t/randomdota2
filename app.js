@@ -1,0 +1,391 @@
+const attributeColors = ['#754037', '#375d48', '#3d5477', '#604472'];
+
+// Valve roster: https://www.dota2.com/datafeed/herolist?language=english
+const heroes = [
+  ['abaddon', 'Abaddon', 3],
+  ['alchemist', 'Alchemist', 0],
+  ['ancient_apparition', 'Ancient Apparition', 2],
+  ['antimage', 'Anti-Mage', 1],
+  ['arc_warden', 'Arc Warden', 3],
+  ['axe', 'Axe', 0],
+  ['bane', 'Bane', 3],
+  ['batrider', 'Batrider', 3],
+  ['beastmaster', 'Beastmaster', 3],
+  ['bloodseeker', 'Bloodseeker', 1],
+  ['bounty_hunter', 'Bounty Hunter', 1],
+  ['brewmaster', 'Brewmaster', 3],
+  ['bristleback', 'Bristleback', 0],
+  ['broodmother', 'Broodmother', 1],
+  ['centaur', 'Centaur Warrunner', 0],
+  ['chaos_knight', 'Chaos Knight', 0],
+  ['chen', 'Chen', 2],
+  ['clinkz', 'Clinkz', 1],
+  ['rattletrap', 'Clockwerk', 0],
+  ['crystal_maiden', 'Crystal Maiden', 2],
+  ['dark_seer', 'Dark Seer', 2],
+  ['dark_willow', 'Dark Willow', 2],
+  ['dawnbreaker', 'Dawnbreaker', 0],
+  ['dazzle', 'Dazzle', 3],
+  ['death_prophet', 'Death Prophet', 3],
+  ['disruptor', 'Disruptor', 2],
+  ['doom_bringer', 'Doom', 0],
+  ['dragon_knight', 'Dragon Knight', 0],
+  ['drow_ranger', 'Drow Ranger', 1],
+  ['earth_spirit', 'Earth Spirit', 0],
+  ['earthshaker', 'Earthshaker', 0],
+  ['elder_titan', 'Elder Titan', 0],
+  ['ember_spirit', 'Ember Spirit', 1],
+  ['enchantress', 'Enchantress', 2],
+  ['enigma', 'Enigma', 3],
+  ['faceless_void', 'Faceless Void', 1],
+  ['grimstroke', 'Grimstroke', 2],
+  ['gyrocopter', 'Gyrocopter', 1],
+  ['hoodwink', 'Hoodwink', 1],
+  ['huskar', 'Huskar', 0],
+  ['invoker', 'Invoker', 2],
+  ['wisp', 'Io', 3],
+  ['jakiro', 'Jakiro', 2],
+  ['juggernaut', 'Juggernaut', 1],
+  ['keeper_of_the_light', 'Keeper of the Light', 2],
+  ['kez', 'Kez', 1],
+  ['kunkka', 'Kunkka', 0],
+  ['largo', 'Largo', 0],
+  ['legion_commander', 'Legion Commander', 0],
+  ['leshrac', 'Leshrac', 2],
+  ['lich', 'Lich', 2],
+  ['life_stealer', 'Lifestealer', 0],
+  ['lina', 'Lina', 2],
+  ['lion', 'Lion', 2],
+  ['lone_druid', 'Lone Druid', 1],
+  ['luna', 'Luna', 1],
+  ['lycan', 'Lycan', 0],
+  ['magnataur', 'Magnus', 3],
+  ['marci', 'Marci', 3],
+  ['mars', 'Mars', 0],
+  ['medusa', 'Medusa', 1],
+  ['meepo', 'Meepo', 3],
+  ['mirana', 'Mirana', 1],
+  ['monkey_king', 'Monkey King', 1],
+  ['morphling', 'Morphling', 1],
+  ['muerta', 'Muerta', 2],
+  ['naga_siren', 'Naga Siren', 1],
+  ['furion', "Nature's Prophet", 3],
+  ['necrolyte', 'Necrophos', 2],
+  ['night_stalker', 'Night Stalker', 0],
+  ['nyx_assassin', 'Nyx Assassin', 3],
+  ['ogre_magi', 'Ogre Magi', 0],
+  ['omniknight', 'Omniknight', 0],
+  ['oracle', 'Oracle', 2],
+  ['obsidian_destroyer', 'Outworld Destroyer', 2],
+  ['pangolier', 'Pangolier', 3],
+  ['phantom_assassin', 'Phantom Assassin', 1],
+  ['phantom_lancer', 'Phantom Lancer', 1],
+  ['phoenix', 'Phoenix', 0],
+  ['primal_beast', 'Primal Beast', 0],
+  ['puck', 'Puck', 2],
+  ['pudge', 'Pudge', 0],
+  ['pugna', 'Pugna', 2],
+  ['queenofpain', 'Queen of Pain', 2],
+  ['razor', 'Razor', 1],
+  ['riki', 'Riki', 1],
+  ['ringmaster', 'Ringmaster', 2],
+  ['rubick', 'Rubick', 2],
+  ['sand_king', 'Sand King', 3],
+  ['shadow_demon', 'Shadow Demon', 2],
+  ['nevermore', 'Shadow Fiend', 1],
+  ['shadow_shaman', 'Shadow Shaman', 2],
+  ['silencer', 'Silencer', 2],
+  ['skywrath_mage', 'Skywrath Mage', 2],
+  ['slardar', 'Slardar', 0],
+  ['slark', 'Slark', 1],
+  ['snapfire', 'Snapfire', 3],
+  ['sniper', 'Sniper', 1],
+  ['spectre', 'Spectre', 1],
+  ['spirit_breaker', 'Spirit Breaker', 0],
+  ['storm_spirit', 'Storm Spirit', 2],
+  ['sven', 'Sven', 0],
+  ['techies', 'Techies', 3],
+  ['templar_assassin', 'Templar Assassin', 1],
+  ['terrorblade', 'Terrorblade', 1],
+  ['tidehunter', 'Tidehunter', 0],
+  ['shredder', 'Timbersaw', 0],
+  ['tinker', 'Tinker', 2],
+  ['tiny', 'Tiny', 0],
+  ['treant', 'Treant Protector', 0],
+  ['troll_warlord', 'Troll Warlord', 1],
+  ['tusk', 'Tusk', 0],
+  ['abyssal_underlord', 'Underlord', 0],
+  ['undying', 'Undying', 0],
+  ['ursa', 'Ursa', 1],
+  ['vengefulspirit', 'Vengeful Spirit', 1],
+  ['venomancer', 'Venomancer', 3],
+  ['viper', 'Viper', 1],
+  ['visage', 'Visage', 3],
+  ['void_spirit', 'Void Spirit', 3],
+  ['warlock', 'Warlock', 2],
+  ['weaver', 'Weaver', 1],
+  ['windrunner', 'Windranger', 3],
+  ['winter_wyvern', 'Winter Wyvern', 2],
+  ['witch_doctor', 'Witch Doctor', 2],
+  ['skeleton_king', 'Wraith King', 0],
+  ['zuus', 'Zeus', 2],
+].map(([id, name, attribute]) => ({ id, name, color: attributeColors[attribute] }));
+
+const portraitBase = 'https://cdn.steamstatic.com/apps/dota2/images/dota_react/heroes/';
+const track = document.querySelector('#track');
+const hand = document.querySelector('#swipe-hand');
+const rollButton = document.querySelector('#roll');
+const rollLabel = document.querySelector('#roll-label');
+const status = document.querySelector('#status');
+const template = document.querySelector('#card-template');
+const resultTools = document.querySelector('#result-tools');
+const shareMenu = document.querySelector('#share-menu');
+const shareStatus = document.querySelector('#share-status');
+const copyField = document.querySelector('#share-copy-field');
+const reactionButton = document.querySelector('#result-reaction');
+const canonicalUrl = document.querySelector('link[rel="canonical"]').href;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const heroesById = new Map(heroes.map(hero => [hero.id, hero]));
+const shareServices = {
+  vk: 'https://vk.com/share.php',
+  telegram: 'https://t.me/share/url',
+  x: 'https://twitter.com/intent/tweet',
+};
+const startingHeroes = ['phantom_assassin', 'juggernaut', 'lina', 'axe', 'puck', 'invoker']
+  .map(id => heroesById.get(id));
+const likedHeroes = new Set();
+
+try {
+  const saved = JSON.parse(localStorage.getItem('liked-roll-heroes') || '[]');
+  if (Array.isArray(saved)) {
+    saved.filter(id => heroesById.has(id)).forEach(id => likedHeroes.add(id));
+  }
+} catch {
+  // The reaction still works for the current visit if storage is unavailable.
+}
+
+let busy = false;
+let currentHero = null;
+let resultUrl = '';
+
+document.querySelector('#hero-count').textContent = `Героев в пуле · ${heroes.length}`;
+
+function makeCard(hero) {
+  const slot = template.content.firstElementChild.cloneNode(true);
+  const card = slot.querySelector('.card');
+  const portrait = slot.querySelector('img');
+  const initials = slot.querySelector('.card-initials');
+  const name = slot.querySelector('.card-name');
+
+  if (hero) {
+    slot.dataset.hero = hero.id;
+    slot.style.setProperty('--card-color', hero.color);
+    initials.textContent = hero.name.split(/[- ]/).map(word => word[0]).join('').slice(0, 2);
+    name.textContent = hero.name;
+    portrait.addEventListener('error', () => { portrait.hidden = true; }, { once: true });
+    portrait.src = `${portraitBase}${hero.id}.png`;
+  } else {
+    card.classList.add('placeholder');
+    portrait.hidden = true;
+    initials.textContent = '?';
+    name.textContent = 'Твой герой';
+  }
+
+  return slot;
+}
+
+function positionTrack(index) {
+  track.style.setProperty('--track-index', index);
+}
+
+function showcase(index, caption) {
+  const slot = track.children[index];
+  slot.classList.add('featured');
+  slot.querySelector('.card-tag').textContent = caption;
+  positionTrack(index);
+  track.classList.add('reveal');
+
+  if (!slot.dataset.hero) return;
+  slot.addEventListener('pointermove', (event) => {
+    if (reduceMotion.matches || event.pointerType === 'touch') return;
+    const rect = slot.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    slot.style.setProperty('--tilt-x', `${(0.5 - y) * 40}deg`);
+    slot.style.setProperty('--tilt-y', `${(x - 0.5) * 20}deg`);
+    slot.style.setProperty('--card-light-x', `${x * 100}%`);
+    slot.style.setProperty('--card-light-y', `${y * 100}%`);
+    slot.classList.add('is-tilting');
+  });
+  slot.addEventListener('pointerleave', () => {
+    slot.classList.remove('is-tilting');
+  });
+}
+
+function visibleLineup() {
+  return [...track.children].slice(-7).map(slot => heroesById.get(slot.dataset.hero) ?? null);
+}
+
+function pickNeighbors(hero, count, previousLineup) {
+  const excluded = new Set([hero, ...previousLineup]);
+  const pool = heroes.filter(candidate => !excluded.has(candidate));
+  return Array.from({ length: count }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+}
+
+function renderResting(hero = null, caption = hero ? 'Выпал герой' : '') {
+  const candidates = hero ? pickNeighbors(hero, 6, visibleLineup()) : startingHeroes;
+  const lineup = [...candidates.slice(0, 3), hero, ...candidates.slice(3, 6)];
+
+  track.classList.remove('reveal');
+  track.replaceChildren(...lineup.map(makeCard));
+  showcase(3, caption);
+}
+
+function randomHero() {
+  return heroes[Math.floor(Math.random() * heroes.length)];
+}
+
+function buildLineup(target) {
+  const start = visibleLineup();
+  const neighbors = pickNeighbors(target, 10, start);
+  return [...start, ...neighbors.slice(0, 7), target, ...neighbors.slice(7)];
+}
+
+async function animateRoll(hero) {
+  const lineup = buildLineup(hero);
+  const targetIndex = lineup.length - 4;
+  track.classList.remove('reveal');
+  track.replaceChildren(...lineup.map(makeCard));
+  positionTrack(3);
+  const seat = track.firstElementChild.offsetWidth;
+  const from = -(3.5 * seat);
+  const to = -((targetIndex + .5) * seat);
+
+  hand.classList.remove('swiping');
+  void hand.offsetWidth;
+  hand.classList.add('swiping');
+
+  const motion = track.animate([
+    { transform: `translate3d(${from}px, 0, 0)`, offset: 0 },
+    { transform: `translate3d(${from}px, 0, 0)`, offset: .15, easing: 'cubic-bezier(.12,.73,.16,1)' },
+    { transform: `translate3d(${to}px, 0, 0)`, offset: 1 },
+  ], { duration: 1080, fill: 'forwards' });
+
+  await motion.finished;
+  positionTrack(targetIndex);
+  motion.cancel();
+  showcase(targetIndex, 'Выпал герой');
+}
+
+function showResult(hero, shared = false) {
+  currentHero = hero;
+  rollLabel.textContent = 'Крутить снова';
+  status.textContent = shared ? `Герой по ссылке — ${hero.name}` : `Твой герой — ${hero.name}`;
+
+  const url = new URL(canonicalUrl);
+  url.searchParams.set('hero', hero.id);
+  resultUrl = url.href;
+  const message = `Мне выпал ${hero.name} в Random Dota 2. На ком сыграешь ты?`;
+  for (const link of resultTools.querySelectorAll('[data-share]')) {
+    const service = link.dataset.share;
+    const destination = new URL(shareServices[service]);
+    destination.searchParams.set('url', resultUrl);
+    destination.searchParams.set(service === 'vk' ? 'title' : 'text', message);
+    link.href = destination.href;
+  }
+
+  reactionButton.setAttribute('aria-pressed', String(likedHeroes.has(hero.id)));
+  shareStatus.textContent = '';
+  copyField.hidden = true;
+  resultTools.hidden = false;
+}
+
+async function rollHero() {
+  if (busy) return;
+  busy = true;
+  rollButton.disabled = true;
+  resultTools.inert = true;
+  shareMenu.open = false;
+  const hero = randomHero();
+
+  try {
+    if (reduceMotion.matches) {
+      renderResting(hero);
+    } else {
+      status.textContent = 'Крутим ленту…';
+      await animateRoll(hero);
+    }
+
+    showResult(hero);
+  } finally {
+    busy = false;
+    rollButton.disabled = false;
+    resultTools.inert = false;
+  }
+}
+
+const pageUrl = new URL(location.href);
+const sharedHero = heroesById.get(pageUrl.searchParams.get('hero'));
+if (pageUrl.hash === '#roll' || pageUrl.hash === '#intro') pageUrl.hash = '';
+if (pageUrl.href !== location.href) history.replaceState(history.state, '', pageUrl);
+
+let initialRoll;
+if (sharedHero) {
+  renderResting(sharedHero, 'По ссылке');
+  showResult(sharedHero, true);
+} else {
+  renderResting();
+  initialRoll = setTimeout(rollHero, reduceMotion.matches ? 0 : 260);
+}
+
+rollButton.addEventListener('click', () => {
+  clearTimeout(initialRoll);
+  const isReroll = currentHero && !busy;
+  if (pageUrl.searchParams.has('hero')) {
+    pageUrl.searchParams.delete('hero');
+    history.replaceState(history.state, '', pageUrl);
+  }
+  rollHero();
+  if (isReroll) window.ym?.(114779888, 'reachGoal', 'reroll_click');
+});
+
+reactionButton.addEventListener('click', () => {
+  if (!currentHero || busy) return;
+  const id = currentHero.id;
+  const liked = !likedHeroes.has(id);
+  if (liked) likedHeroes.add(id);
+  else likedHeroes.delete(id);
+  reactionButton.setAttribute('aria-pressed', String(liked));
+  try {
+    localStorage.setItem('liked-roll-heroes', JSON.stringify([...likedHeroes]));
+  } catch {
+    // Keep the reaction in memory when the browser blocks storage.
+  }
+});
+
+document.querySelector('#copy-result').addEventListener('click', async () => {
+  if (!resultUrl || busy) return;
+  const url = resultUrl;
+  try {
+    await navigator.clipboard.writeText(url);
+    if (url !== resultUrl || busy) return;
+    copyField.hidden = true;
+    shareStatus.textContent = 'Ссылка скопирована';
+  } catch {
+    if (url !== resultUrl || busy) return;
+    copyField.value = url;
+    copyField.hidden = false;
+    copyField.focus();
+    copyField.select();
+    shareStatus.textContent = 'Скопируйте выделенную ссылку';
+  }
+});
+
+document.addEventListener('pointerdown', (event) => {
+  if (shareMenu.open && !shareMenu.contains(event.target)) shareMenu.open = false;
+});
+shareMenu.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || !shareMenu.open) return;
+  shareMenu.open = false;
+  shareMenu.querySelector('summary').focus();
+});
