@@ -223,18 +223,32 @@ function showcase(index, caption) {
   track.classList.add('reveal');
 
   if (!slot.dataset.hero) return;
-  slot.addEventListener('pointermove', (event) => {
-    if (reduceMotion.matches || event.pointerType === 'touch') return;
+  let tiltFrame = 0;
+  let pointerX = 0;
+  let pointerY = 0;
+
+  function updateTilt() {
+    tiltFrame = 0;
+    if (reduceMotion.matches || !slot.classList.contains('featured') || busy) return;
     const rect = slot.getBoundingClientRect();
-    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    const x = Math.max(0, Math.min(1, (pointerX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (pointerY - rect.top) / rect.height));
     slot.style.setProperty('--tilt-x', `${(0.5 - y) * 40}deg`);
     slot.style.setProperty('--tilt-y', `${(x - 0.5) * 20}deg`);
-    slot.style.setProperty('--card-light-x', `${x * 100}%`);
-    slot.style.setProperty('--card-light-y', `${y * 100}%`);
+    slot.style.setProperty('--card-light-x', `${(x - 0.5) * rect.width}px`);
+    slot.style.setProperty('--card-light-y', `${(y - 0.5) * rect.height}px`);
     slot.classList.add('is-tilting');
-  });
+  }
+
+  slot.addEventListener('pointermove', (event) => {
+    if (reduceMotion.matches || event.pointerType === 'touch' || busy) return;
+    pointerX = event.clientX;
+    pointerY = event.clientY;
+    if (!tiltFrame) tiltFrame = requestAnimationFrame(updateTilt);
+  }, { passive: true });
   slot.addEventListener('pointerleave', () => {
+    cancelAnimationFrame(tiltFrame);
+    tiltFrame = 0;
     slot.classList.remove('is-tilting');
   });
 }

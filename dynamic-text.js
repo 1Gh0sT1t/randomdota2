@@ -62,10 +62,11 @@ function mountDynamicText(root) {
     return span;
   });
 
-  let frameId = 0;
+  let stepTimer = 0;
   let repeatTimer = 0;
   let started = 0;
   let previousLocked = -1;
+  let previousFlash = -1;
   let swapAt = 0;
   const completeAt = FIRST_LOCK + (target.length - 1) * LOCK_STAGGER + FLASH_FOR;
 
@@ -74,7 +75,7 @@ function mountDynamicText(root) {
   }
 
   function stop() {
-    cancelAnimationFrame(frameId);
+    clearTimeout(stepTimer);
     clearTimeout(repeatTimer);
     delete root.dataset.decoding;
     layer.remove();
@@ -88,15 +89,17 @@ function mountDynamicText(root) {
     if (!canAnimate()) return;
     started = performance.now();
     previousLocked = -1;
+    if (previousFlash >= 0) cells[previousFlash].removeAttribute("data-flash");
+    previousFlash = -1;
     swapAt = 0;
     layer.style.color = getComputedStyle(root).color;
     root.append(layer);
     root.dataset.decoding = "";
-    decode(started);
+    decode();
   }
 
-  function decode(now) {
-    const elapsed = (now - started) / 1000;
+  function decode() {
+    const elapsed = (performance.now() - started) / 1000;
     if (!canAnimate() || elapsed >= completeAt) {
       stop();
       scheduleRepeat();
@@ -119,11 +122,20 @@ function mountDynamicText(root) {
       swapAt = elapsed + SWAP_EVERY;
     }
 
-    cells.forEach((cell, index) => {
-      const lockAt = FIRST_LOCK + index * LOCK_STAGGER;
-      cell.toggleAttribute("data-flash", elapsed >= lockAt && elapsed < lockAt + FLASH_FOR);
-    });
-    frameId = requestAnimationFrame(decode);
+    const flashEnds = FIRST_LOCK + (locked - 1) * LOCK_STAGGER + FLASH_FOR;
+    const flash = locked > 0 && elapsed < flashEnds ? locked - 1 : -1;
+    if (flash !== previousFlash) {
+      if (previousFlash >= 0) cells[previousFlash].removeAttribute("data-flash");
+      if (flash >= 0) cells[flash].setAttribute("data-flash", "");
+      previousFlash = flash;
+    }
+
+    const nextUpdate = Math.min(
+      completeAt,
+      locked < target.length ? Math.min(swapAt, FIRST_LOCK + locked * LOCK_STAGGER) : Infinity,
+      flash >= 0 ? flashEnds : Infinity,
+    );
+    stepTimer = setTimeout(decode, Math.max(1, Math.ceil((nextUpdate - elapsed) * 1000)));
   }
 
   function onActivityChange() {
