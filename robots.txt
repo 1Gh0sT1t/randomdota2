@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://randomdota2.ru/sitemap.xml

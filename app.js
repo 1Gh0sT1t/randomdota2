@@ -290,7 +290,8 @@ function prepareRoll(hero) {
 }
 
 function prepareNextRoll() {
-  nextRoll = reduceMotion.matches ? null : prepareRoll(randomHero());
+  if (busy || reduceMotion.matches) return;
+  nextRoll ??= prepareRoll(randomHero());
 }
 
 function cardSize(card) {
@@ -397,7 +398,6 @@ async function rollHero() {
     busy = false;
     rollButton.disabled = false;
     resultTools.inert = false;
-    prepareNextRoll();
   }
 }
 
@@ -412,10 +412,12 @@ if (sharedHero) {
   showResult(sharedHero, true);
 } else {
   renderResting();
+  prepareNextRoll();
   initialRoll = setTimeout(rollHero, reduceMotion.matches ? 0 : 260);
 }
-prepareNextRoll();
 
+rollButton.addEventListener('pointerenter', prepareNextRoll);
+rollButton.addEventListener('focus', prepareNextRoll);
 rollButton.addEventListener('click', () => {
   clearTimeout(initialRoll);
   const isReroll = currentHero && !busy;

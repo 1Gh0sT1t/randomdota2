@@ -497,6 +497,10 @@ h1 em { color: var(--accent); font-style: normal; }
   100% { transform: scale(1); }
 }
 
+.roulette-info { width: min(66ch, calc(100% - 32px)); margin-inline: auto; padding-bottom: 28px; }
+.roulette-info h2 { margin: 0; font-size: 17px; }
+.roulette-info p { margin: 8px 0 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
+
 .footer { min-height: 61px; justify-content: space-between; align-items: baseline; gap: 12px; padding-block: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 .analytics-notice { max-width: 54ch; }
 .analytics-notice summary { cursor: pointer; }

@@ -4,10 +4,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111315">
-  <meta name="description" content="Случайный герой Dota 2 для следующей катки.">
+  <meta name="description" content="Выбери случайного героя Dota 2 для следующей катки. Крути рулетку, пробуй другого героя и делись результатом с друзьями.">
   <meta name="yandex-verification" content="75fb085f24e9a869">
-  <title>Random Dota 2 — случайный герой</title>
+  <title>Рандомайзер героев Dota 2 — Random Dota 2</title>
   <link rel="canonical" href="https://randomdota2.ru/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Random Dota 2">
+  <meta property="og:title" content="Рандомайзер героев Dota 2 — Random Dota 2">
+  <meta property="og:description" content="Выбери случайного героя Dota 2 для следующей катки. Крути рулетку, пробуй другого героя и делись результатом с друзьями.">
+  <meta property="og:url" content="https://randomdota2.ru/">
+  <meta property="og:image" content="https://randomdota2.ru/assets/randomdota2-question-mark.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="256">
+  <meta property="og:image:height" content="256">
+  <meta property="og:image:alt" content="Фирменный знак Random Dota 2">
+  <meta name="twitter:card" content="summary">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "Random Dota 2",
+      "url": "https://randomdota2.ru/",
+      "inLanguage": "ru"
+    }
+  </script>
   <link rel="preconnect" href="https://cdn.steamstatic.com">
   <script>
     if (location.origin === 'https://randomdota2.ru') {
@@ -33,8 +54,8 @@
     }
   </script>
   <link rel="icon" type="image/png" sizes="256x256" href="assets/randomdota2-question-mark.png">
-  <link rel="stylesheet" href="styles.css?v=3">
-  <script defer src="app.js?v=3"></script>
+  <link rel="stylesheet" href="styles.css?v=4">
+  <script defer src="app.js?v=4"></script>
   <script type="module" src="ink-background.js?v=2"></script>
   <script type="module" src="shadow-text.js?v=3"></script>
   <script type="module" src="dynamic-text.js?v=3"></script>
@@ -53,7 +74,7 @@
     <canvas class="ink-background" data-ink-background data-ink-color="#51355c" data-ink-accent="#cc625d" aria-hidden="true"></canvas>
     <div class="heading">
       <h1 data-shadow-text data-shadow-reach="0.95">На ком <em>играем?</em></h1>
-      <p>Случайный герой Dota 2 для следующей катки.</p>
+      <p>Крути рулетку и выбери случайного героя Dota 2 для следующей катки.</p>
     </div>
 
     <div class="stage" id="stage" aria-hidden="true">
@@ -108,6 +129,11 @@
         </button>
       </div>
     </div>
+    <section class="roulette-info" aria-labelledby="roulette-info-title">
+      <h2 id="roulette-info-title">Как работает рулетка героев Dota 2</h2>
+      <p>У всех героев в пуле одинаковый шанс выпасть. Каждый ролл независим, поэтому один и тот же герой может выпасть дважды подряд.</p>
+      <p>Чтобы сохранить результат или отправить его другу, нажми «Поделиться» под рулеткой. По ссылке откроется тот же герой. Вход в Steam не требуется.</p>
+    </section>
   </main>
 
   <footer class="footer">
