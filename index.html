@@ -8,6 +8,7 @@
   <meta name="yandex-verification" content="75fb085f24e9a869">
   <title>Random Dota 2 — случайный герой</title>
   <link rel="canonical" href="https://randomdota2.ru/">
+  <link rel="preconnect" href="https://cdn.steamstatic.com">
   <script>
     if (location.origin === 'https://randomdota2.ru') {
       window.ym = window.ym || function () {
@@ -32,9 +33,9 @@
     }
   </script>
   <link rel="icon" type="image/png" sizes="256x256" href="assets/randomdota2-question-mark.png">
-  <link rel="stylesheet" href="styles.css">
-  <script defer src="app.js"></script>
-  <script type="module" src="ink-background.js"></script>
+  <link rel="stylesheet" href="styles.css?v=2">
+  <script defer src="app.js?v=2"></script>
+  <script type="module" src="ink-background.js?v=2"></script>
   <script type="module" src="shadow-text.js"></script>
   <script type="module" src="dynamic-text.js"></script>
 </head>
@@ -62,7 +63,7 @@
         <div class="reel-track" id="track"></div>
       </div>
       <span class="pointer"></span>
-      <img class="swipe-hand" id="swipe-hand" src="assets/swipe-gauntlet.png" alt="" width="1536" height="1024">
+      <img class="swipe-hand" id="swipe-hand" src="assets/swipe-gauntlet.webp" alt="" width="510" height="340" fetchpriority="high">
     </div>
 
     <div class="actions">

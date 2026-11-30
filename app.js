@@ -133,6 +133,7 @@ const heroes = [
 
 const portraitBase = 'https://cdn.steamstatic.com/apps/dota2/images/dota_react/heroes/';
 const track = document.querySelector('#track');
+const reelScene = track.closest('.ink-scene');
 const hand = document.querySelector('#swipe-hand');
 const rollButton = document.querySelector('#roll');
 const rollLabel = document.querySelector('#roll-label');
@@ -153,7 +154,10 @@ const shareServices = {
 };
 const startingHeroes = ['phantom_assassin', 'juggernaut', 'lina', 'axe', 'puck', 'invoker']
   .map(id => heroesById.get(id));
+const reelRadius = 5;
+const restingCardCount = reelRadius * 2 + 1;
 const likedHeroes = new Set();
+const deferredPortraits = new Set();
 
 try {
   const saved = JSON.parse(localStorage.getItem('liked-roll-heroes') || '[]');
@@ -167,11 +171,12 @@ try {
 let busy = false;
 let currentHero = null;
 let resultUrl = '';
+let nextRoll = null;
 
 document.querySelector('#hero-count').textContent = `Героев в пуле · ${heroes.length}`;
 
 function makeCard(hero) {
-  const slot = template.content.firstElementChild.cloneNode(true);
+  const slot = document.importNode(template.content.firstElementChild, true);
   const card = slot.querySelector('.card');
   const portrait = slot.querySelector('img');
   const initials = slot.querySelector('.card-initials');
@@ -182,6 +187,14 @@ function makeCard(hero) {
     slot.style.setProperty('--card-color', hero.color);
     initials.textContent = hero.name.split(/[- ]/).map(word => word[0]).join('').slice(0, 2);
     name.textContent = hero.name;
+    portrait.addEventListener('load', async () => {
+      await portrait.decode().catch(() => {});
+      if (slot.isConnected && reelScene.hasAttribute('data-rolling')) {
+        deferredPortraits.add(portrait);
+      } else {
+        portrait.dataset.ready = '';
+      }
+    }, { once: true });
     portrait.addEventListener('error', () => { portrait.hidden = true; }, { once: true });
     portrait.src = `${portraitBase}${hero.id}.png`;
   } else {
@@ -196,6 +209,10 @@ function makeCard(hero) {
 
 function positionTrack(index) {
   track.style.setProperty('--track-index', index);
+}
+
+function trackTransform(index) {
+  return `translate3d(calc(${-(index + .5)} * var(--seat-width)), 0, 0)`;
 }
 
 function showcase(index, caption) {
@@ -223,7 +240,7 @@ function showcase(index, caption) {
 }
 
 function visibleLineup() {
-  return [...track.children].slice(-7).map(slot => heroesById.get(slot.dataset.hero) ?? null);
+  return [...track.children].map(slot => heroesById.get(slot.dataset.hero) ?? null);
 }
 
 function pickNeighbors(hero, count, previousLineup) {
@@ -233,48 +250,86 @@ function pickNeighbors(hero, count, previousLineup) {
 }
 
 function renderResting(hero = null, caption = hero ? 'Выпал герой' : '') {
-  const candidates = hero ? pickNeighbors(hero, 6, visibleLineup()) : startingHeroes;
-  const lineup = [...candidates.slice(0, 3), hero, ...candidates.slice(3, 6)];
+  const candidates = hero ? pickNeighbors(hero, reelRadius * 2, visibleLineup()) : startingHeroes;
+  const extra = hero ? [] : pickNeighbors(null, reelRadius * 2 - startingHeroes.length, startingHeroes);
+  const middle = candidates.length / 2;
+  const edge = extra.length / 2;
+  const lineup = [
+    ...extra.slice(0, edge), ...candidates.slice(0, middle),
+    hero,
+    ...candidates.slice(middle), ...extra.slice(edge),
+  ];
 
   track.classList.remove('reveal');
   track.replaceChildren(...lineup.map(makeCard));
-  showcase(3, caption);
+  showcase(reelRadius, caption);
 }
 
 function randomHero() {
   return heroes[Math.floor(Math.random() * heroes.length)];
 }
 
-function buildLineup(target) {
-  const start = visibleLineup();
-  const neighbors = pickNeighbors(target, 10, start);
-  return [...start, ...neighbors.slice(0, 7), target, ...neighbors.slice(7)];
+function prepareRoll(hero) {
+  const neighbors = pickNeighbors(hero, reelRadius * 2, visibleLineup());
+  const lineup = [...neighbors.slice(0, reelRadius), hero, ...neighbors.slice(reelRadius)];
+  return { hero, cards: lineup.map(makeCard) };
 }
 
-async function animateRoll(hero) {
-  const lineup = buildLineup(hero);
-  const targetIndex = lineup.length - 4;
-  track.classList.remove('reveal');
-  track.replaceChildren(...lineup.map(makeCard));
-  positionTrack(3);
-  const seat = track.firstElementChild.offsetWidth;
-  const from = -(3.5 * seat);
-  const to = -((targetIndex + .5) * seat);
+function prepareNextRoll() {
+  nextRoll = reduceMotion.matches ? null : prepareRoll(randomHero());
+}
 
-  hand.classList.remove('swiping');
-  void hand.offsetWidth;
+function cardSize(card) {
+  return { width: card.offsetWidth, height: card.offsetHeight };
+}
+
+function animateCardSpacing(card, neighbors, previousSize, duration) {
+  const { width, height } = cardSize(card);
+  const shift = (width - previousSize.width) / 2;
+  const options = { duration, easing: 'cubic-bezier(.22,.75,.25,1)' };
+  const focus = card.animate([
+    { scale: `${previousSize.width / width} ${previousSize.height / height}` },
+    { scale: '1' },
+  ], options);
+
+  neighbors.forEach((slot, index) => {
+    if (index === reelRadius) return;
+    const from = index < reelRadius ? shift : -shift;
+    slot.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], options);
+  });
+
+  return focus;
+}
+
+async function animateRoll({ cards }) {
+  const currentSlots = [...track.children];
+  const currentSlot = currentSlots[reelRadius];
+  const currentCard = currentSlot.querySelector('.card');
+  const previousSize = cardSize(currentCard);
+  track.classList.remove('reveal');
+  currentSlot.classList.remove('featured', 'is-tilting');
+  currentSlot.querySelector('.card-tag').textContent = '';
+  track.append(...cards);
   hand.classList.add('swiping');
 
+  const targetIndex = track.children.length - reelRadius - 1;
+  const acceleration = reelRadius + (targetIndex - reelRadius) * .14;
+  animateCardSpacing(currentCard, currentSlots, previousSize, 195);
   const motion = track.animate([
-    { transform: `translate3d(${from}px, 0, 0)`, offset: 0 },
-    { transform: `translate3d(${from}px, 0, 0)`, offset: .15, easing: 'cubic-bezier(.12,.73,.16,1)' },
-    { transform: `translate3d(${to}px, 0, 0)`, offset: 1 },
+    { transform: trackTransform(reelRadius), offset: 0, easing: 'cubic-bezier(.45,0,.65,.48)' },
+    { transform: trackTransform(acceleration), offset: .18, easing: 'cubic-bezier(.25,.28,.36,1)' },
+    { transform: trackTransform(targetIndex), offset: 1 },
   ], { duration: 1080, fill: 'forwards' });
 
   await motion.finished;
-  positionTrack(targetIndex);
+  const resultCard = track.children[targetIndex].querySelector('.card');
+  const resultSize = cardSize(resultCard);
+  const tail = [...track.children];
+  const restingSlots = tail.slice(-restingCardCount);
+  tail.slice(0, -restingCardCount).forEach(slot => slot.remove());
+  showcase(reelRadius, 'Выпал герой');
   motion.cancel();
-  showcase(targetIndex, 'Выпал герой');
+  await animateCardSpacing(resultCard, restingSlots, resultSize, 240).finished;
 }
 
 function showResult(hero, shared = false) {
@@ -306,21 +361,29 @@ async function rollHero() {
   rollButton.disabled = true;
   resultTools.inert = true;
   shareMenu.open = false;
-  const hero = randomHero();
+  const queued = nextRoll;
+  nextRoll = null;
+  const hero = queued?.hero ?? randomHero();
 
   try {
     if (reduceMotion.matches) {
       renderResting(hero);
     } else {
+      reelScene.dataset.rolling = '';
       status.textContent = 'Крутим ленту…';
-      await animateRoll(hero);
+      await animateRoll(queued ?? prepareRoll(hero));
     }
 
     showResult(hero);
   } finally {
+    delete reelScene.dataset.rolling;
+    hand.classList.remove('swiping');
+    for (const portrait of deferredPortraits) portrait.dataset.ready = '';
+    deferredPortraits.clear();
     busy = false;
     rollButton.disabled = false;
     resultTools.inert = false;
+    prepareNextRoll();
   }
 }
 
@@ -337,6 +400,7 @@ if (sharedHero) {
   renderResting();
   initialRoll = setTimeout(rollHero, reduceMotion.matches ? 0 : 260);
 }
+prepareNextRoll();
 
 rollButton.addEventListener('click', () => {
   clearTimeout(initialRoll);

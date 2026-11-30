@@ -109,7 +109,11 @@ h1 em { color: var(--accent); font-style: normal; }
   background: repeating-linear-gradient(90deg, transparent 0 56px, #c9795b0c 56px 57px);
   mask-image: linear-gradient(90deg, transparent, #000 22% 78%, transparent);
 }
-.reel { mask-image: linear-gradient(90deg, transparent, #000 16% 84%, transparent); }
+.reel {
+  contain: layout paint;
+  mask-image: linear-gradient(90deg, transparent, #000 16% 84%, transparent);
+}
+.ink-scene[data-rolling] .reel { pointer-events: none; }
 .reel-track {
   display: flex;
   align-items: center;
@@ -117,14 +121,14 @@ h1 em { color: var(--accent); font-style: normal; }
   height: 100%;
   position: absolute;
   left: 50%;
+  will-change: transform;
   --center-adjustment: 0px;
   transform: translate3d(calc((-.5 - var(--track-index, 3)) * var(--seat-width) - var(--center-adjustment)), 0, 0);
 }
 .reel-track.reveal {
   --center-adjustment: calc((var(--expanded-width) - var(--seat-width)) / 2);
-  transition: transform 340ms cubic-bezier(.22,.75,.25,1);
 }
-.card-slot { width: var(--seat-width); padding: 0 5px; flex: none; transition: width 340ms cubic-bezier(.22,.75,.25,1); }
+.card-slot { width: var(--seat-width); padding: 0 5px; flex: none; }
 .card {
   height: 199px;
   overflow: hidden;
@@ -132,12 +136,22 @@ h1 em { color: var(--accent); font-style: normal; }
   border: 1px solid #575354;
   border-radius: 10px;
   background: #26262a;
-  transition: height 340ms cubic-bezier(.22,.75,.25,1), border-color 280ms, opacity 280ms;
+  transition: border-color 240ms, opacity 240ms;
 }
 .card-slot:not(.featured) .card { opacity: .74; }
 .card-art { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at 43% 40%, var(--card-color, #402326), #17171b 86%); }
 .card-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #18151a12 12%, transparent 33%, #121216e8 94%); }
-.card-art img { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: cover; filter: saturate(.77) contrast(1.07); }
+.card-art img {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+  filter: saturate(.77) contrast(1.07);
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+.card-art img[data-ready] { opacity: 1; }
 .card-art img[hidden] { display: none; }
 .card-initials { color: #fff; opacity: .45; font-size: 40px; font-weight: 850; letter-spacing: -.07em; }
 .card-name { position: absolute; z-index: 1; bottom: 13px; left: 12px; right: 12px; font-weight: 700; font-size: 13px; color: #f1efec; line-height: 1.16; }
@@ -156,7 +170,7 @@ h1 em { color: var(--accent); font-style: normal; }
 .featured[data-hero] { position: relative; z-index: 1; perspective: 800px; }
 .featured[data-hero] .card {
   transform: rotateX(0deg) rotateY(0deg);
-  transition: height 340ms cubic-bezier(.22,.75,.25,1), transform 280ms ease-out, box-shadow 220ms;
+  transition: transform 280ms ease-out, box-shadow 220ms, border-color 240ms, opacity 240ms;
 }
 .featured[data-hero] .card::after {
   content: '';
@@ -170,7 +184,7 @@ h1 em { color: var(--accent); font-style: normal; }
 .featured.is-tilting .card {
   transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
   box-shadow: 0 0 26px #a777f975;
-  transition-duration: 340ms, 120ms, 220ms;
+  transition-duration: 120ms, 220ms, 240ms, 240ms;
 }
 .featured.is-tilting .card::after { opacity: 1; }
 

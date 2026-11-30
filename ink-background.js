@@ -23,9 +23,12 @@
  * SOFTWARE.
  */
 
-const SIM = 96;
-const DYE = 384;
-const PRESSURE_ITERATIONS = 12;
+const SIM = 72;
+const DYE = 320;
+const PRESSURE_ITERATIONS = 8;
+const ACTIVE_FRAME_MS = 1000 / 60;
+const ECONOMY_FRAME_MS = 1000 / 30;
+const MAX_CANVAS_PIXELS = 480_000;
 const DYE_FADE = 0.35;
 const VELOCITY_FADE = 1.2;
 const CURL = 22;
@@ -565,9 +568,15 @@ function mountInkBackground(canvas) {
 
   let frameId = 0;
   let lastFrame = 0;
+  let nextFrame = 0;
   let touched = 0;
   let previous = null;
+  let queuedPointer = null;
   let visible = document.visibilityState === "visible";
+
+  function canDraw() {
+    return visible && !motion.matches;
+  }
 
   function stop() {
     cancelAnimationFrame(frameId);
@@ -576,21 +585,39 @@ function mountInkBackground(canvas) {
 
   function frame(now) {
     frameId = 0;
-    const dt = Math.min((now - (lastFrame || now - 16)) / 1000, 1 / 30);
-    lastFrame = now;
+    if (!canDraw()) {
+      clearPointer();
+      return;
+    }
     const idle = now - touched;
-    const gather = GATHER * Math.min(1, Math.max(0, (idle - GATHER_AFTER) / 1500));
-    fluid.step(dt, gather);
-    fluid.draw();
-    if (idle < SLEEP_AFTER && visible && !motion.matches) {
+    const interval = scene.hasAttribute("data-rolling") || idle >= GATHER_AFTER
+      ? ECONOMY_FRAME_MS : ACTIVE_FRAME_MS;
+    if (now + .5 >= nextFrame) {
+      const dt = Math.min((now - (lastFrame || now - interval)) / 1000, 1 / 24);
+      nextFrame = Math.max(nextFrame + interval, now + interval * .75);
+      lastFrame = now;
+      if (queuedPointer && previous) {
+        const { x, y } = queuedPointer;
+        const dx = x - previous.x;
+        const dy = y - previous.y;
+        if (dx || dy) fluid.splat(x, y, dx * STIR_FORCE, dy * STIR_FORCE, [0, 0], STIR_RADIUS);
+        previous = queuedPointer;
+        queuedPointer = null;
+      }
+      const strength = GATHER * Math.min(1, Math.max(0, (idle - GATHER_AFTER) / 1500));
+      fluid.step(dt, 1 - (1 - strength) ** (dt * 60));
+      fluid.draw();
+    }
+    if (idle < SLEEP_AFTER) {
       frameId = requestAnimationFrame(frame);
     }
   }
 
   function wake() {
     touched = performance.now();
-    if (!frameId && visible && !motion.matches) {
+    if (!frameId && canDraw()) {
       lastFrame = 0;
+      nextFrame = 0;
       frameId = requestAnimationFrame(frame);
     }
   }
@@ -598,7 +625,7 @@ function mountInkBackground(canvas) {
   function resize() {
     const { width, height } = canvas.getBoundingClientRect();
     if (width < 2 || height < 2) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.25, 1600 / width);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1, 1080 / width, Math.sqrt(MAX_CANVAS_PIXELS / (width * height)));
     const pixelWidth = Math.round(width * dpr);
     const pixelHeight = Math.round(height * dpr);
     if (canvas.dataset.ready && canvas.width === pixelWidth && canvas.height === pixelHeight) return;
@@ -622,30 +649,30 @@ function mountInkBackground(canvas) {
   }
 
   scene.addEventListener("pointermove", (event) => {
-    if (motion.matches || !visible || !canvas.dataset.ready) return;
+    if (!canDraw() || !canvas.dataset.ready) return;
     const next = point(event);
-    if (next && previous) {
-      const deltaX = next.x - previous.x;
-      const deltaY = next.y - previous.y;
-      if (deltaX || deltaY) {
-        fluid.splat(next.x, next.y, deltaX * STIR_FORCE, deltaY * STIR_FORCE, [0, 0], STIR_RADIUS);
-        wake();
-      }
+    if (!next) {
+      clearPointer();
+      return;
     }
-    previous = next;
+    if (!previous) previous = next;
+    queuedPointer = next;
+    wake();
   }, options);
 
   function clearPointer() {
     previous = null;
+    queuedPointer = null;
   }
   scene.addEventListener("pointerleave", clearPointer, options);
   scene.addEventListener("pointercancel", clearPointer, options);
   scene.addEventListener("pointerdown", (event) => {
-    if (motion.matches || !visible || !canvas.dataset.ready ||
+    if (!canDraw() || !canvas.dataset.ready ||
         event.target.closest("a, button, input, summary")) return;
     const drop = point(event);
     if (!drop) return;
     previous = drop;
+    queuedPointer = null;
     fluid.splat(drop.x, drop.y, 0, 0, [0, 0.85], DROP_RADIUS);
     for (let i = 0; i < 8; i++) {
       const angle = i * Math.PI / 4;
